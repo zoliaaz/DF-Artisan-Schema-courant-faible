@@ -408,6 +408,7 @@ function schAppareilDepuisModele(D, m, x, y) {
     modele: m.id || "",
     bornes_fixes: !!m.bornes_fixes,
     nom: m.nom,
+    ref: m.ref || "",
     rep: schRepere(D, m.categorie),
     categorie: m.categorie || "autre",
     etat: "neuf",
@@ -546,10 +547,11 @@ function schNomenclature(D) {
   }
   const apps = new Map();
   for (const a of D.appareils) {
-    const k = (a.nom || "Appareil") + "\u0000" + (a.etat || "neuf");
-    const e = apps.get(k) || { nom: a.nom || "Appareil", etat: a.etat || "neuf", n: 0, reps: [] };
+    const k = (a.nom || "Appareil") + "\u0000" + (a.ref || "") + "\u0000" + (a.etat || "neuf");
+    const e = apps.get(k) || { nom: a.nom || "Appareil", ref: a.ref || "", etat: a.etat || "neuf", n: 0, reps: [], ids: [] };
     e.n++;
     e.reps.push(a.rep);
+    e.ids.push(a.id);
     apps.set(k, e);
   }
   // ensembles (groupes : cadre pointillé) et leurs modules
@@ -1222,6 +1224,8 @@ function schDessiner(D, vue, sel, opt) {
         sv("rect", { width: W, height: H, rx: 4, fill: "#fff", stroke: coul, "stroke-width": choisi ? 3 : 2 }),
         sv("rect", { y: dp.haut, width: W, height: SCH.HM_TETE - 6, rx: 4, fill: coul, opacity: 0.14 }),
         sv("text", { x: 8, y: dp.haut + 14, class: "si-rep" }, a.rep || ""),
+        // (référence du produit : en haut à droite, en gris)
+        a.ref ? sv("text", { x: W - 8, y: dp.haut + 14, class: "si-cat", "text-anchor": "end" }, schCourt(a.ref, Math.max(6, Math.floor((W - 50) / 5.2)))) : null,
         sv("text", { x: 8, y: dp.haut + 25, class: "si-nom" }, schCourt(a.nom || "", Math.floor(W / 6)))
       );
       const pastille = (b, cx, cy) => [
@@ -1385,7 +1389,8 @@ function schDessiner(D, vue, sel, opt) {
         sv("text", { x: 14, y: 18, class: "si-rep" }, a.rep || ""),
         sv("text", { x: SCH.L - 8, y: 18, class: "si-cat", "text-anchor": "end" }, a.etat && a.etat !== "neuf" ? libEtat : ""),
         sv("text", { x: 14, y: 35, class: "si-nom" }, schCourt(a.nom || "", 26)),
-        sv("text", { x: 14, y: 51, class: "si-cat" }, schCourt(schCat(a.categorie)[1], 30))
+        // (la référence prend la place de la sorte d'appareil quand elle est renseignée)
+        sv("text", { x: 14, y: 51, class: "si-cat" }, schCourt(a.ref || schCat(a.categorie)[1], 30))
       );
       gA.append(g);
       etendre(p.x + SCH.L + 30, p.y + SCH.HS + 30);
@@ -1815,7 +1820,8 @@ async function ouvrirSchema(zone, id, arg) {
     }
   }
   let boutonsOutils = null, // (conteneur des boutons d'outils, voir « mode compact »)
-    boutonCompact = null;
+    boutonCompact = null,
+    rechercheApp = ""; // (champ de recherche de la liste des appareils)
   let panneauVu = !SCH_ETROIT(),
     dernierSel = "",
     page = null; // (la page de l'éditeur, faite plus bas)
@@ -2433,6 +2439,7 @@ async function ouvrirSchema(zone, id, arg) {
               const m = {
                 id,
                 nom: n,
+                ref: a.ref || "",
                 categorie: a.categorie,
                 bornes_fixes: !!a.bornes_fixes,
                 bornes: (a.bornes || []).map(b => ({ rep: b.rep, role: b.role, cable: b.cable || "", cote: b.cote || "" })),
@@ -2662,6 +2669,64 @@ async function ouvrirSchema(zone, id, arg) {
       )
     );
   }
+  /** liste des appareils (quantité, nom, référence, état, repères) avec un champ de recherche */
+  function listeAppareils(N) {
+    const champ = h("input", {
+      type: "search",
+      placeholder: "Rechercher (nom, référence, repère…)",
+      value: rechercheApp,
+      style: "width:100%;margin:0 0 6px",
+    });
+    const corps = h("tbody", {});
+    const trouve = e => {
+      const mots = sansAccents(rechercheApp).toLowerCase().split(/\s+/).filter(Boolean);
+      const txt = sansAccents([e.nom, e.ref, schEtat(e.etat)[1], e.reps.join(" ")].join(" ")).toLowerCase();
+      return mots.every(m => txt.includes(m));
+    };
+    const remplir = () => {
+      const l = N.appareils.filter(trouve);
+      remplirSi(
+        corps,
+        l.length
+          ? l.map(e =>
+              h(
+                "tr",
+                {},
+                h("td", { style: "text-align:right;vertical-align:top" }, e.n + " ×"),
+                h("td", {}, e.nom, e.ref ? h("div", { class: "sous" }, e.ref) : null),
+                h("td", { style: "vertical-align:top" }, h("span", { class: "si-puce", style: "background:" + schEtat(e.etat)[2] }), " " + schEtat(e.etat)[1]),
+                h(
+                  "td",
+                  { class: "sous", style: "vertical-align:top" },
+                  e.reps.flatMap((r, i) => [
+                    i ? ", " : "",
+                    h(
+                      "span",
+                      {
+                        class: "si-lien cliquable",
+                        title: "Choisir cet appareil",
+                        onclick: () => {
+                          sel = { type: "appareil", id: e.ids[i] };
+                          dessiner();
+                          panneau();
+                        },
+                      },
+                      r || "?"
+                    ),
+                  ])
+                )
+              )
+            )
+          : h("tr", {}, h("td", { colspan: 4, class: "sous" }, "Aucun appareil ne correspond."))
+      );
+    };
+    champ.addEventListener("input", () => {
+      rechercheApp = champ.value;
+      remplir();
+    });
+    remplir();
+    return h("div", {}, champ, h("table", { class: "si-table" }, corps));
+  }
   function panneauResume() {
     const N = schNomenclature(D);
     const alertes = D.liaisons.flatMap(l => schAlertesLiaison(D, l).map(a => [l, a]));
@@ -2721,26 +2786,7 @@ async function ouvrirSchema(zone, id, arg) {
             "Aucune liaison. « 🔗 Relier » puis deux appareils, ou en multifilaire : tirez d'une borne à une autre."
           ),
       h("h3", {}, "Appareils"),
-      N.appareils.length
-        ? h(
-            "table",
-            { class: "si-table" },
-            h(
-              "tbody",
-              {},
-              N.appareils.map(a =>
-                h(
-                  "tr",
-                  {},
-                  h("td", { style: "text-align:right" }, a.n + " ×"),
-                  h("td", {}, a.nom),
-                  h("td", {}, h("span", { class: "si-puce", style: "background:" + schEtat(a.etat)[2] }), " " + schEtat(a.etat)[1]),
-                  h("td", { class: "sous" }, a.reps.join(", "))
-                )
-              )
-            )
-          )
-        : null,
+      N.appareils.length ? listeAppareils(N) : null,
       N.ensembles.length ? h("h3", {}, "Ensembles") : null,
       N.ensembles.map(e => h("p", { class: "si-lien" }, h("b", {}, e.nom), " : " + e.modules.map(a => a.rep + " " + a.nom).join(", "))),
       h("h3", {}, "Réglages"),
@@ -2914,6 +2960,7 @@ async function ouvrirSchema(zone, id, arg) {
       h("h3", {}, "Appareil ", h("span", { class: "si-puce", style: "background:" + schEtat(a.etat)[2] })),
       ligne("Nom", texte(a, "nom", { style: "width:100%" })),
       ligne("Repère", texte(a, "rep", { style: "width:6em" })),
+      ligne("Référence", texte(a, "ref", { style: "width:100%", placeholder: "ex. référence du fabricant" })),
       ligne("Sorte", cat),
       ligne("État", etat),
       groupeDe(a.id)
@@ -3495,10 +3542,10 @@ async function ouvrirSchema(zone, id, arg) {
               `<tr><td>${echapperHtml(c.nom)}</td><td>${schFr(c.m)} m${c.sans ? " (+ " + c.sans + " sans longueur)" : ""}</td><td>${c.n}</td></tr>`
           )
           .join("")}</table>
-        <h2>Appareils</h2><table class="liste"><tr><th>Qté</th><th>Appareil</th><th>État</th><th>Repères</th></tr>${N.appareils
+        <h2>Appareils</h2><table class="liste"><tr><th>Qté</th><th>Appareil</th><th>Référence</th><th>État</th><th>Repères</th></tr>${N.appareils
           .map(
             a =>
-              `<tr><td>${a.n}</td><td>${echapperHtml(a.nom)}</td><td>${schEtat(a.etat)[1]}</td><td>${echapperHtml(a.reps.join(", "))}</td></tr>`
+              `<tr><td>${a.n}</td><td>${echapperHtml(a.nom)}</td><td>${echapperHtml(a.ref || "")}</td><td>${schEtat(a.etat)[1]}</td><td>${echapperHtml(a.reps.join(", "))}</td></tr>`
           )
           .join("")}</table>
         ${N.ensembles.length ? `<h2>Ensembles</h2><table class="liste"><tr><th>Ensemble</th><th>Modules</th></tr>${N.ensembles.map(e => `<tr><td>${echapperHtml(e.nom)}</td><td>${echapperHtml(e.modules.map(a => a.rep + " " + a.nom).join(", "))}</td></tr>`).join("")}</table>` : ""}

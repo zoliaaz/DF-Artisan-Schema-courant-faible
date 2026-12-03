@@ -1,3 +1,8 @@
+## Version 0.70.10
+
+- ✚ Nouveau champ « Référence » sur chaque appareil : affiché sur le plan (en haut à droite du bloc en multifilaire, à la place de la sorte en synoptique), repris dans les modèles d'appareils et dans la nomenclature imprimée.
+- ✚ Liste des appareils (panneau de droite, rien de choisi) : la référence y apparaît, avec un champ de recherche (nom, référence, repère, état). Un clic sur un repère choisit l'appareil.
+
 ## Version 0.70.9
 
 - ✚ La molette zoome et dézoome le plan autour du curseur (Maj + molette : défilement horizontal).
