@@ -1814,6 +1814,8 @@ async function ouvrirSchema(zone, id, arg) {
       pris.add(f.cond);
     }
   }
+  let boutonsOutils = null, // (conteneur des boutons d'outils, voir « mode compact »)
+    boutonCompact = null;
   let panneauVu = !SCH_ETROIT(),
     dernierSel = "",
     page = null; // (la page de l'éditeur, faite plus bas)
@@ -1993,6 +1995,39 @@ async function ouvrirSchema(zone, id, arg) {
   };
   zoneDessin.addEventListener("pointerup", finDoigt, true);
   zoneDessin.addEventListener("pointercancel", finDoigt, true);
+  // molette : zoom autour du curseur (Maj + molette : défilement horizontal comme avant)
+  zoneDessin.addEventListener(
+    "wheel",
+    e => {
+      if (e.shiftKey) return;
+      e.preventDefault();
+      const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      if (!d) return;
+      zoomerAutour(zoom * Math.exp(-Math.max(-300, Math.min(300, d)) * 0.0015), e.clientX, e.clientY);
+    },
+    { passive: false }
+  );
+  // clic molette (bouton du milieu) maintenu : déplacer le plan
+  zoneDessin.addEventListener(
+    "pointerdown",
+    e => {
+      if (e.button !== 1 || e.pointerType === "touch" || pince) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (glisse) return;
+      glisse = { pan: true, x: e.clientX, y: e.clientY, sl: zoneDessin.scrollLeft, st: zoneDessin.scrollTop };
+      zoneDessin.classList.add("deplace");
+      zoneDessin.setPointerCapture(e.pointerId);
+    },
+    true
+  );
+  // (pas de défilement automatique du navigateur sur le clic molette)
+  zoneDessin.addEventListener("mousedown", e => {
+    if (e.button === 1) e.preventDefault();
+  });
+  zoneDessin.addEventListener("auxclick", e => {
+    if (e.button === 1) e.preventDefault();
+  });
   zoneDessin.addEventListener("pointerdown", e => {
     if (e.button !== 0 || pince) return;
     const pastille = e.target.closest("[data-borne]");
@@ -2146,6 +2181,7 @@ async function ouvrirSchema(zone, id, arg) {
     if (!glisse) return;
     const g = glisse;
     glisse = null;
+    zoneDessin.classList.remove("deplace");
     if (g.fil) {
       g.trait.remove();
       if (Math.hypot(e.clientX - g.cx, e.clientY - g.cy) < 5) {
@@ -3534,6 +3570,8 @@ async function ouvrirSchema(zone, id, arg) {
       {
         class: "btn" + (D.vue === v ? " actif" : ""),
         "data-vue": v,
+        "data-ico": v === "synoptique" ? "S" : "M",
+        title: v === "synoptique" ? "Vue synoptique" : "Vue multifilaire",
         onclick: () => {
           D.vue = v;
           boutonsVue.forEach(b => b.classList.toggle("actif", b.dataset.vue === v));
@@ -3555,6 +3593,7 @@ async function ouvrirSchema(zone, id, arg) {
       "button",
       {
         class: "btn petit si-zoom",
+        "data-ico": t.replace(" ", ""),
         title: aide,
         onclick: () => {
           zoom = k ? Math.max(0.4, Math.min(2.5, zoom * k)) : 1;
@@ -3588,6 +3627,16 @@ async function ouvrirSchema(zone, id, arg) {
       ),
       h("span", { class: "espace" }),
       statut,
+      (boutonCompact = h(
+        "button",
+        {
+          class: "btn si-compact",
+          title: "Mode compact : les boutons passent dans la colonne de gauche (réduite) et les marges sont réduites, pour gagner de la place en hauteur",
+          onclick: () => setCompact(!document.body.classList.contains("mode-compact")),
+        },
+        "⇱",
+        h("span", { class: "si-long" }, " Compact")
+      )),
       h(
         "button",
         { class: "btn", title: "Imprimer", onclick: imprimer },
@@ -3646,10 +3695,16 @@ async function ouvrirSchema(zone, id, arg) {
     h(
       "div",
       { class: "si-outils" },
+      // (les boutons sont dans leur propre conteneur : colonne de gauche réduite → il s'y déplace, voir « mode compact »)
+      (boutonsOutils = h(
+      "div",
+      { class: "si-outils-btns" },
       h(
         "button",
         {
           class: "btn principal",
+          "data-ico": "＋",
+          title: "Ajouter un appareil",
           onclick: e => {
             const r = e.currentTarget.getBoundingClientRect();
             ouvrirMenuContextuel(r.left, r.bottom + 4, entreesModeles(null));
@@ -3661,6 +3716,7 @@ async function ouvrirSchema(zone, id, arg) {
         "button",
         {
           class: "btn",
+          "data-ico": "🔗",
           title: "Cliquez ensuite sur les deux appareils à relier par un câble",
           onclick: () => {
             relier = relier ? null : { a: null };
@@ -3674,14 +3730,19 @@ async function ouvrirSchema(zone, id, arg) {
       boutonZoom("−", 1 / 1.25, "Réduire"),
       boutonZoom("100 %", 0, "Taille normale"),
       boutonZoom("+", 1.25, "Agrandir"),
-      h("button", { class: "btn petit", title: "Annuler (Ctrl+Z)", onclick: () => revenir(-1) }, "↶"),
-      h("button", { class: "btn petit", title: "Rétablir (Ctrl+Y)", onclick: () => revenir(1) }, "↷"),
+      h("button", { class: "btn petit", "data-ico": "↶", title: "Annuler (Ctrl+Z)", onclick: () => revenir(-1) }, "↶"),
+      h("button", { class: "btn petit", "data-ico": "↷", title: "Rétablir (Ctrl+Y)", onclick: () => revenir(1) }, "↷"),
       h("span", { class: "espace" }),
-      h("button", { class: "btn petit", onclick: () => fenetreCablesSchema(() => (dessiner(), panneau())) }, "Câbles…"),
+      h(
+        "button",
+        { class: "btn petit", "data-ico": "🔌", title: "Câbles", onclick: () => fenetreCablesSchema(() => (dessiner(), panneau())) },
+        "Câbles…"
+      ),
       h(
         "button",
         {
           class: "btn petit si-bascule-panneau",
+          "data-ico": "▤",
           title: "Afficher ou masquer le panneau des réglages (plus de place pour le dessin)",
           onclick: () => {
             panneauVu = !page.classList.contains("sans-panneau") ? false : true;
@@ -3692,9 +3753,9 @@ async function ouvrirSchema(zone, id, arg) {
       ),
       h(
         "button",
-        { class: "btn bouton-aide-plan si-aide", title: "Mode d'emploi et raccourcis clavier (touche ?)", onclick: () => aideSchema() },
+        { class: "btn bouton-aide-plan si-aide", "data-ico": "?", title: "Mode d'emploi et raccourcis clavier (touche ?)", onclick: () => aideSchema() },
         "?"
-      ),
+      ))),
       aideZone
     ),
     h("div", { class: "si-grille" }, zoneDessin, cote)
@@ -3704,12 +3765,83 @@ async function ouvrirSchema(zone, id, arg) {
   const ajusterHauteur = () => {
     if (!document.body.contains(zoneDessin)) return window.removeEventListener("resize", ajusterHauteur);
     const haut = zoneDessin.getBoundingClientRect().top + (document.scrollingElement || document.documentElement).scrollTop;
-    zoneDessin.style.height = Math.max(260, window.innerHeight - haut - 30) + "px";
+    const bas = document.body.classList.contains("mode-compact") ? 12 : 30; // (mode compact : moins de marge en bas)
+    zoneDessin.style.height = Math.max(260, window.innerHeight - haut - bas) + "px";
     cote.style.maxHeight = SCH_ETROIT() ? "" : zoneDessin.style.height;
   };
   window.addEventListener("resize", ajusterHauteur);
+  // mode compact : colonne bleue réduite → les boutons d'outils s'y rangent en colonne (et le dessin gagne la hauteur
+  // de la ligne de boutons) ; colonne étendue → ils reviennent en haut de la page
+  const quitterCompact = () => {
+    obsCompact.disconnect();
+    obsZone.disconnect();
+    boutonsOutils.remove();
+    if (!document.querySelector(".si-outils-btns.dans-gauche")) document.body.classList.remove("outils-dans-gauche");
+    if (typeof majNavIcones === "function") majNavIcones();
+  };
+  const placerOutils = () => {
+    if (!document.body.contains(page)) return quitterCompact();
+    const barre = document.querySelector(".barre-gauche");
+    const dedans = document.body.classList.contains("mode-compact") && !!barre;
+    const dejaDedans = boutonsOutils.parentElement === barre;
+    boutonCompact.classList.toggle("actif", dedans);
+    if (dedans && !dejaDedans) {
+      boutonsOutils.classList.add("dans-gauche");
+      (barre.querySelector(".nav-fichiers") || barre.lastElementChild).after(boutonsOutils);
+    } else if (!dedans && dejaDedans) {
+      boutonsOutils.classList.remove("dans-gauche");
+      page.querySelector(".si-outils").prepend(boutonsOutils);
+    } else return;
+    document.body.classList.toggle("outils-dans-gauche", dedans);
+    if (typeof majNavIcones === "function") majNavIcones();
+    ajusterHauteur();
+  };
+  // bouton « Compact » : active le mode (colonne de gauche réduite + boutons dedans), ou le quitte (colonne remise)
+  const setCompact = (on, garderColonne) => {
+    const b = document.body;
+    b.classList.toggle("mode-compact", on);
+    try {
+      localStorage.setItem("schemas_compact", on ? "1" : "");
+    } catch (e) {
+      /* */
+    }
+    if (on !== b.classList.contains("gauche-repliee") && !garderColonne) {
+      b.classList.toggle("gauche-repliee", on);
+      b.classList.remove("menu-ouvert");
+      try {
+        localStorage.setItem("batidevis_gauche", on ? "repliee" : "");
+      } catch (e) {
+        /* */
+      }
+      if (typeof majBoutonReplier === "function") majBoutonReplier();
+    }
+    placerOutils();
+  };
+  // (colonne rouverte à la main pendant le mode compact : on sort du mode compact)
+  const obsCompact = new MutationObserver(() => {
+    const b = document.body;
+    if (b.classList.contains("mode-compact") && !b.classList.contains("gauche-repliee")) setCompact(false, true);
+    else placerOutils();
+  });
+  obsCompact.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  // (on quitte le schéma : les boutons rangés dans la colonne de gauche partent avec lui)
+  const obsZone = new MutationObserver(() => {
+    if (!document.body.contains(page)) quitterCompact();
+  });
+  obsZone.observe(zone, { childList: true });
   dessiner();
   panneau();
+  let compactVoulu = false;
+  try {
+    compactVoulu = localStorage.getItem("schemas_compact") === "1";
+  } catch (e) {
+    /* */
+  }
+  if (compactVoulu) setCompact(true);
+  else {
+    document.body.classList.remove("mode-compact");
+    placerOutils();
+  }
   requestAnimationFrame(ajusterHauteur);
   if (arg && arg.rattacher) rattacher().catch(erreur);
 }

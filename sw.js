@@ -1,6 +1,6 @@
 /* Schémas interphone : fonctionne hors connexion (fichiers gardés par le navigateur).
  * À chaque nouvelle version, outils/fabriquer_plans_web.py change VERSION : les fichiers sont repris. */
-const VERSION = "schemas-0.70.6";
+const VERSION = "schemas-0.70.9";
 const FICHIERS = ["./", "autonome.js", "icone-192.png", "icone-512.png", "icone.png", "index.html", "js/base.js", "js/devis.js", "js/etude_clavier.js", "js/listes.js", "js/schemas.js", "manifest.webmanifest", "nouveautes.md", "riche.js", "sans-serveur.js", "style.css", "version.json", "sw.js"];
 self.addEventListener("install", e => {
   e.waitUntil(

@@ -249,7 +249,7 @@ function majNavIcones() {
     if (!b.title) b.title = b.textContent.trim();
   });
   // (plan en mode tablette : la colonne réduite porte les outils du plan, qui ont la priorité → menus par ☰)
-  const outilsDedans = !!barre.querySelector(".plan-outils-col");
+  const outilsDedans = !!barre.querySelector(".plan-outils-col, .si-outils-btns.dans-gauche");
   if (!document.body.classList.contains("gauche-repliee") || outilsDedans) {
     document.body.classList.remove("nav-icones");
     return;

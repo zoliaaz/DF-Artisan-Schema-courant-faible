@@ -1521,3 +1521,30 @@ table.lignes.comp.alignee td[data-col=tot] { text-align: right; }
 .composition-boite .pied-comp { margin-left: auto; font-size: 12px; }
 table.lignes td.coef-article input { background: #fff3c4; border-color: #e6c65c; font-weight: 600; }
 table.lignes.etude td.u input { padding-left: 5px; padding-right: 4px; }
+
+/* ---------- schémas : clic molette + mode compact ---------- */
+.si-zone.deplace, .si-zone.deplace * { cursor: grabbing !important; }
+/* les boutons d'outils : sur la page, ils se comportent comme avant (le conteneur ne compte pas dans la mise en page) */
+.si-outils-btns { display: contents; }
+/* mode compact : colonne bleue réduite → boutons d'outils en colonne d'icônes dans cette colonne */
+.si-outils-btns.dans-gauche { display: flex; flex-direction: column; align-items: center; gap: clamp(2px, .5vh, 4px); padding: 0 0 6px; margin-top: 4px; overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 0 1 auto; scrollbar-width: none; }
+.si-outils-btns.dans-gauche::-webkit-scrollbar { display: none; }
+.si-outils-btns.dans-gauche .btn { flex: 0 1 36px; width: 36px; height: 36px; min-height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 0; line-height: 1; border-radius: 6px; }
+.si-outils-btns.dans-gauche .btn[data-ico]::before { content: attr(data-ico); font-size: clamp(13px, 2.4vh, 17px); font-weight: 600; }
+.si-outils-btns.dans-gauche .si-zoom[data-ico="100%"]::before { font-size: 10.5px; letter-spacing: -.3px; }
+.si-outils-btns.dans-gauche .espace { display: none; }
+.si-outils-btns.dans-gauche .si-groupe { flex-direction: column; flex: 0 1 auto; gap: 0; }
+.si-outils-btns.dans-gauche .si-groupe .btn { border-radius: 0; border-left: 1px solid var(--bord); }
+.si-outils-btns.dans-gauche .si-groupe .btn:first-child { border-radius: 6px 6px 0 0; }
+.si-outils-btns.dans-gauche .si-groupe .btn:last-child { border-radius: 0 0 6px 6px; border-top: 0; }
+.si-outils-btns.dans-gauche .btn.principal { background: #fff; color: var(--accent); border-color: #fff; box-shadow: 0 0 0 2px #facc15; }
+.si-outils-btns.dans-gauche .bouton-aide-plan { width: 30px; height: 30px; flex: 0 0 30px; }
+/* (colonne repliée : le bouton « » » et le menu ☰ plus près du haut) */
+body.outils-dans-gauche .barre-gauche { padding-top: 4px; }
+body.outils-dans-gauche .marque { padding-bottom: 4px; gap: 4px; }
+body.outils-dans-gauche .nav-fichiers { margin-top: 4px; gap: 2px; }
+/* mode compact (bouton « Compact ») : moins de marge entre le haut de la fenêtre et la barre du schéma, et en bas */
+body.mode-compact .fiche.si-page { padding-top: 4px; padding-bottom: 6px; }
+body.mode-compact .fiche.si-page > .entete-fiche { top: -4px; padding: 4px 22px 6px; margin: -4px -22px 6px; }
+body.mode-compact .si-page .si-outils { margin-bottom: 4px; }
+.si-compact.actif { background: var(--accent-doux, #e8edf8); border-color: var(--accent, #2d4ea2); }
